@@ -154,4 +154,14 @@ class TestingController extends AbstractController
 			"benches"       => $benches_array,
 		]);
 	}
+
+	//	Manual clear the cache of an image.
+	#[Route(["/admin/cache"], name: 'admincache')]
+	public function admincache(Request $request): Response {
+
+		$cache = new FilesystemAdapter($_ENV["CACHE"] . "cache_avif");
+		$cacheKey = "a6c6977bf4f66105657e2d7ef1a7c40ac9be4aee" . "800";
+		$cache->delete($cacheKey);
+		return null;
+	}
 }
