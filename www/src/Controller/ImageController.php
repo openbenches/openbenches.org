@@ -209,11 +209,12 @@ class ImageController extends AbstractController
 		
 			//	Generate the AVIF with default quality.
 			ob_start();
-			imageavif( $image, null, -1 );
+			//	Faster speed to prevent hanging.
+			imageavif( image: $image, file: null, quality: -1, speed: 10 );
 			$avifBinary = ob_get_clean();
 		
 			//	Clean up.
-			imagedestroy( $image   );
+			imagedestroy( $image );
 			
 			//	Return the image.
 			return $avifBinary;
