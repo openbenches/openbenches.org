@@ -794,3 +794,17 @@ iframe.pannellum {
 	display: none !important;
 	cursor:  none !important;
 }
+
+/*	Fix for iOS PWA blur	*/
+@media (display-mode: standalone) {
+	.ios-pwa {
+		position: fixed;
+		inset: 0 0 auto;
+		height: 11px;
+		z-index: 2147483647;
+		pointer-events: none;
+		background-color: #fff;
+		-webkit-background-clip: text;
+		background-clip: text;
+	}
+}
