@@ -193,6 +193,10 @@ class ApiController extends AbstractController
 			$response->setStatusCode(Response::HTTP_NOT_FOUND);
 		}
 
+		//	Add a 10 minute cache to the API response.
+		$response->setPublic();
+		$response->setMaxAge( 600 );
+
 		return $response;
 	}
 
@@ -405,6 +409,11 @@ class ApiController extends AbstractController
 		});
 
 		$response = new JsonResponse($value);	
+
+		//	Add a 10 minute cache to the API response.
+		$response->setPublic();
+		$response->setMaxAge( 600 );
+
 		return $response;
 	}
 
