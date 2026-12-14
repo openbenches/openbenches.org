@@ -1,8 +1,8 @@
 # OpenBenches
 
-![A bench in a park, birds fly up above. In the background is a tree.](https://openbenches.org/images/icons/icon-72x72.png)
+<img src="https://openbenches.org/images/openbencheslogo.svg" alt="A bench in a park, birds fly up above. In the background is a tree." width=72>
 
-https://OpenBenches.org/ - an open data repository for memorial benches.
+https://OpenBenches.org/ is an open data repository for memorial benches.
 
 [![DOI](https://zenodo.org/badge/96925393.svg)](https://doi.org/10.5281/zenodo.16944303)
 
@@ -15,6 +15,7 @@ We'd like to thank the following sponsors for their generosity:
 * [decoded.legal](https://decoded.legal/)
 * [Richard Leyton](https://leyton.org/)
 * [Ben Smith](https://bensmith.uk/)
+* [TeknikGeek](https://www.teknikgeek.se/)
 
 ## Contributing
 
@@ -104,6 +105,11 @@ You can get all the data, or partial data, from the API.  Data is returned in [g
 * To get the latest 5 benches, append `&latest=5`
 * `https://openbenches.org/api/benches?latest=5`
 
+#### Creation Date
+* By default, the API doesn't return *when* a bench was added to the site.
+* To get the created date, append `&created=true`
+* To get media, append `https://openbenches.org/api/benches?created=true`
+
 ### Tags
 * All available folksonomy tags
 	* `https://openbenches.org/api/tags`
@@ -114,7 +120,7 @@ This is a Symfony PHP and MySQL website. No need for node, complicated deploys, 
 
 ### Requirements
 
-* PHP 8 or greater.
+* PHP 8.5 or greater.
 * MySQL 5.5 or greater with innodb.
 * ImageMagick 6.9.4-10 or greater.
 

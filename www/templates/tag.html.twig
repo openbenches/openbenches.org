@@ -5,19 +5,21 @@
 
 
 {% block body %}
-<h3>Benches tagged "{{ tag }}"</h3> 
+	<h2>Benches tagged "{{ tag }}"</h2> 
 
-	<div id="map"></div>
+	<div id="map" class="map"></div>
 	{{ map_javascript( "/api/tag/", tag ) }}
-
+	<aside class="info map">
+		Scroll and zoom on the map to find benches.
+	</aside>
 	{% if benches is defined %}
+	<h2>Total benches found: {{ benches_count }}.</h2>
 	<div id="search-results">
-		<h2>Total benches found: {{ benches_count }}.</h2>
 		<ol>
 		{% for bench in benches %}
 			<li>
 				<a href="/bench/{{ bench.benchID }}">
-					<img src="{{ bench.image }}" class="search-thumb" loading="lazy" width="120" alt="">
+					<img src="/thumb/{{ bench.benchID }}" class="search-thumb" loading="lazy" width="120" alt="">
 					<div>
 						{{ bench.inscription }}<br>
 						<address><small>{{ bench.address }}</small></address>
@@ -31,10 +33,10 @@
 
 	<div id="pagination">
 	{% if previous_url is not null %}
-		<a href="{{ previous_url }}" class="button buttonColour"><strong>⬅️</strong> Previous Results</a>&emsp;&emsp;
+		<a href="{{ previous_url }}" class="button"><strong>⬅️</strong> Previous Results</a>
 	{% endif %}
 		{% if next_url is not null %}
-		<a href="{{ next_url }}" class="button buttonColour">More Results <strong>➡️</strong></a>&emsp;&emsp;
+		<a href="{{ next_url }}" class="button">More Results <strong>➡️</strong></a>
 	{% endif %}
 	</div>
 

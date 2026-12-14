@@ -66,6 +66,56 @@ class UserFunctions
 		}
 	}
 
+	public function getUserCountryCount( $userID ): int {
+		$dsnParser = new DsnParser();
+		$connectionParams = $dsnParser->parse( $_ENV['DATABASE_URL'] );
+		$conn = DriverManager::getConnection($connectionParams);
+
+		//	Get the last item from the comma separated address string.
+		//	Count how many uniques there are.
+		$sql = "SELECT COUNT(DISTINCT TRIM(SUBSTRING_INDEX(`address`, ',', -1)))
+				AS `unique`
+				FROM `benches`
+				WHERE `address` IS NOT NULL
+				AND `address` <> ''
+				AND `userID` = ?
+				AND `published` = true";
+		$stmt = $conn->prepare($sql);
+		$stmt->bindValue(1, $userID);
+		$results = $stmt->executeQuery();
+		$results_array = $results->fetchAssociative();
+
+		if (false != $results_array) {
+			return $results_array["unique"];
+		} else {
+			return 0;
+		}
+	}
+
+	public function getUserMediaCount( $userID ): int {
+		$dsnParser = new DsnParser();
+		$connectionParams = $dsnParser->parse( $_ENV['DATABASE_URL'] );
+		$conn = DriverManager::getConnection($connectionParams);
+
+		//	Get the last item from the comma separated address string.
+		//	Count how many uniques there are.
+		$sql = "SELECT COUNT(m.mediaID) AS media_count
+				FROM media m
+				INNER JOIN benches b ON m.benchID = b.benchID
+				WHERE m.userID = ?
+				AND b.published = 1;";
+		$stmt = $conn->prepare($sql);
+		$stmt->bindValue(1, $userID);
+		$results = $stmt->executeQuery();
+		$results_array = $results->fetchAssociative();
+
+		if (false != $results_array) {
+			return $results_array["media_count"];
+		} else {
+			return 0;
+		}
+	}
+
 	public function getUserAvatar( $provider, $providerID, $name ) {
 		//	https://cloudinary.com/documentation/social_media_profile_pictures
 
@@ -86,7 +136,24 @@ class UserFunctions
 				$user_avatar = "/images/svg/wikipedia.svg";
 				break;
 			case "mastodon" :
-				$user_avatar = "/images/svg/mastodon.svg";
+				//	Change https://example.com/@user to @user@example.com
+				$id_parts = explode( "@", $providerID );
+				$mastodon_server = str_replace( "https://", "", $id_parts[0]     );
+				$mastodon_server = str_replace( "/",        "", $mastodon_server );
+				$mastodon_name   = $id_parts[1];
+				$user_avatar = "https://unavatar.io/mastodon/@{$mastodon_name}@{$mastodon_server}";
+				break;
+			case "linkedin" :
+				$user_avatar = "/images/svg/linkedin.svg";
+				break;
+			case "discord" :
+				$user_avatar = "/images/svg/discord.svg";
+				break;
+			case "geograph" :
+				$user_avatar = "/images/svg/geograph.svg";
+				break;
+			case "openstreetmap-openid" :
+				$user_avatar = "https://unavatar.io/openstreetmap/{$providerID}";
 				break;
 			default :
 				$user_avatar = null;
@@ -98,44 +165,34 @@ class UserFunctions
 
 		switch ( $provider ) {
 			case "github" :
-				$userURL = "https://edent.github.io/github_id/#{$providerID}";
-				break;
+				return "https://edent.github.io/github_id/#{$providerID}";
 			case "facebook" :
-				$userURL = "https://facebook.com/{$providerID}";
-				break;
+				return "https://facebook.com/{$providerID}";
 			case "flickr" :
-				$userURL = "https://www.flickr.com";
-				break;
+				return "https://www.flickr.com";
 			case "wikipedia" :
-				$userURL = "https://www.wikipedia.org/";
-				break;
+				return "https://www.wikipedia.org/";
 			case "readtheplaque" :
-				$userURL = "https://www.readtheplaque.com/";
-				break;
+				return "https://www.readtheplaque.com/";
 			case "geograph" :
-				$userURL = "https://www.geograph.org.uk/";
-				break;
+				return "https://www.geograph.org.uk/";
 			case "linkedin" :
-				$userURL = "https://www.linkedin.com/search/results/all/?keywords={$name}";
-				break;
+				return "https://www.linkedin.com/search/results/all/?keywords={$name}";
 			case "wordpress" :
-				$userURL = "https://wordpress.com/forums/users/{$name}";
-				break;
+				return "https://wordpress.com/forums/users/{$name}";
 			case "twitter" :
 				if ( !is_numeric($providerID) ) {
-					$userURL = "https://twitter.com/{$providerID}";
-					break;
+					return "https://twitter.com/{$providerID}";
 				} else {
-					$userURL = "https://twitter.com/intent/user?user_id={$providerID}";
-					break;
+					return "https://twitter.com/intent/user?user_id={$providerID}";
 				}
 			case "mastodon" :
-				$userURL = "{$providerID}";
-				break;
+				return "{$providerID}";
+			case "openstreetmap-openid" :
+				return "https://www.openstreetmap.org/user/{$name}";
 			default :
-				$userURL = "";
+				return "";
 		}
-		return $userURL;
 	}
 
 	public function getUserBenches( $user_id, $start=0, $count=20 ): array {
@@ -176,6 +233,66 @@ class UserFunctions
 		return $benches_array;
 	}
 
+	public function getContributorsStatistics(): array {
+		$cache = new FilesystemAdapter($_ENV["CACHE"] .  "cache_leaderboard" );
+		$cache_name = "leaderboard_benches";
+		$value = $cache->get( $cache_name, function (ItemInterface $item) {
+			//	Cache length in seconds
+			$item->expiresAfter(60); //	1 minute
+			$userFunctions = new UserFunctions();
+
+			$dsnParser = new DsnParser();
+			$connectionParams = $dsnParser->parse( $_ENV['DATABASE_URL'] );
+			$conn = DriverManager::getConnection($connectionParams);
+
+			$benchSubquery = $conn->createQueryBuilder()
+				->select("userID", "COUNT(*) AS bench_count")
+				->from("benches")
+				->where("published = 1 AND present = 1")
+				->groupBy("userID")
+				->getSQL();
+
+			$mediaSubquery = $conn->createQueryBuilder()
+				->select("userID", "COUNT(*) AS media_count")
+				->from("media")
+				->groupBy("userID")
+				->getSQL();
+
+			$queryBuilder = $conn->createQueryBuilder();
+
+			$queryBuilder
+				->select(
+					"users.userID",
+					"users.name",
+					"users.provider",
+					"users.providerID",
+					"COALESCE(benches_sub.bench_count, 0) AS bench_count",
+					"COALESCE(media_sub.media_count, 0) AS media_count"
+				)
+				->from("users", "users")
+				->leftJoin("users", "($benchSubquery)", "benches_sub", "users.userID = benches_sub.userID")
+				->leftJoin("users", "($mediaSubquery)", "media_sub", "users.userID = media_sub.userID")
+				->where('users.provider != "anon"')
+				->orderBy("bench_count", "DESC");
+
+			$results = $queryBuilder->executeQuery();
+
+			$leaderboard_array = array();
+			while ( ( $row = $results->fetchAssociative() ) !== false) {
+				//	Add the details to the array
+				$leaderboard_array[$row["userID"]] = array(
+					"userID"       => $row["userID"],
+					"username"     => $row["name"],
+					"provider"     => $row["provider"],
+					"avatar"       => $userFunctions->getUserAvatar( $row["provider"], $row["providerID"], "" ),
+					"bench_count"  => $row["bench_count"],
+					"media_count"  => $row["media_count"]
+				);
+			}
+			return $leaderboard_array;
+		});
+		return $value;
+	}
 	public function getLeaderboardBenches(): array {
 
 		$cache = new FilesystemAdapter($_ENV["CACHE"] .  "cache_leaderboard" );
@@ -302,6 +419,40 @@ class UserFunctions
 		
 		//	Get the ID of the row which was just inserted
 		return $conn->lastInsertId();
+	}
+
+	public function isUserBanned( $provider, $providerID ) {
+		//	NOTE. Users can also be blocked in Auth0.
+		//	That prevents them being able to log in.
+		//	This check is necessary as anonymous users don't go through Auth0.
+		$dsnParser = new DsnParser();
+		$connectionParams = $dsnParser->parse( $_ENV['DATABASE_URL'] );
+		$conn = DriverManager::getConnection($connectionParams);
+
+		//	Anon user check.
+		if ( $provider == null && $providerID == null ) {
+			$provider   = "anon";
+			$providerID = $_SERVER["REMOTE_ADDR"]; //	Their IP Address
+		}
+
+		//	Are they on the naughty list?
+		$queryBuilder = $conn->createQueryBuilder();
+		$queryBuilder
+			->select("reason")
+			->from("banned_users")
+			->where("provider = :provider AND providerID = :providerID")
+			->setParameter("provider",   $provider)
+			->setParameter("providerID", $providerID);
+		$results = $queryBuilder->executeQuery();
+		$results_array = $results->fetchAssociative();
+
+		if ( false == $results_array ) {
+			//	User isn't on banned list.
+			return false;
+		} else {
+			//	Why were they banned?
+			return $results_array["reason"];
+		}
 	}
 
 	public function getMastodonAppDetails( $domainName ) {

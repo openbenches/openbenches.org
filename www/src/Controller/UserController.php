@@ -15,14 +15,6 @@ use App\Service\BenchFunctions;
 
 class UserController extends AbstractController
 {
-	#[Route("/test", name: "test")]
-	public function test(): Response {
-		$test = var_export($_SESSION, true);
-		return $this->render("test.html.twig", [ 
-		//	"test" => $test
-		]);
-	}
-
 	#[Route("/mastodon_login", name: "mastodon_login")]
 	public function mastodon_login(): Response {
 		//	Any ?get requests
@@ -43,7 +35,7 @@ class UserController extends AbstractController
 			$mastodon = strtolower( $mastodon );
 			//  If so, extract the server's address
 			if ( filter_var( $mastodon, FILTER_VALIDATE_URL ) ) {
-				$server = parse_url( $mastodon, PHP_URL_HOST );
+				$server = \Uri\Rfc3986\Uri::parse( $mastodon )->getHost();
 			} else {
 				return $this->render("mastodon_login.html.twig", [ "error" => "No valid URl found." ]);
 			}
@@ -105,7 +97,6 @@ class UserController extends AbstractController
 			"&response_type=code";
 
 			return $this->redirect( $login_URl, 301 );
-			die();
 		}
 
 		//	A code has been provided
@@ -223,8 +214,10 @@ class UserController extends AbstractController
 			$user_url      = $userFunctions->getUserURL( $provider, $providerID, $name );
 
 			//	Get the benches associated with this user
-			$benches_array = $userFunctions->getUserBenches( $user_id, $first, $last );
-			$benches_count = $userFunctions->getUserBenchCount( $user_id);
+			$benches_array   = $userFunctions->getUserBenches( $user_id, $first, $last );
+			$benches_count   = $userFunctions->getUserBenchCount( $user_id );
+			$countries_count = $userFunctions->getUserCountryCount( $user_id );
+			$media_count     = $userFunctions->getUserMediaCount( $user_id );
 
 			//	Pagination for the UI
 			if( $get_page > 0 ) {
@@ -240,28 +233,33 @@ class UserController extends AbstractController
 			} else {
 				$next_url = null;
 			}
+			
+			//	Auth0 hardcodes names of providers.
+			if ( "openstreetmap-openid" == $provider ) {
+				$provider = "OpenStreetMap";
+			} else {
+				$provider = ucfirst( $provider );
+			}
 
 			//	Render the page
 			return $this->render('user.html.twig', [
-				"user_id" => $user_id,
-				"user_name"    => $name,
-				"avatar_url" => $avatar_url,
+				          "user_id" => $user_id,
+				        "user_name" => $name,
+				       "avatar_url" => $avatar_url,
 				"user_external_url" => $user_url,
-				"user_provider" => $provider,
-				"benches_count" => $benches_count,
-				"benches" => $benches_array,
-				"next_url" => $next_url,
-				"previous_url" => $previous_url,
+				    "user_provider" => $provider,
+				    "benches_count" => $benches_count,
+				  "countries_count" => $countries_count,
+				      "media_count" => $media_count,
+				          "benches" => $benches_array,
+				         "next_url" => $next_url,
+				     "previous_url" => $previous_url,
 				
 			]);
 		} else {
 			//	Generate an HTTP 404 response
 			throw $this->createNotFoundException("The user does not exist");
 		}
-
-		return $this->render('user.html.twig', [
-			'user_id' => $user_id,
-		]);
 	}
 
 	#[Route('/user/{user_service}/{user_name}', name: 'show_service_user')]
@@ -296,7 +294,7 @@ class UserController extends AbstractController
 
 		if (false != $results_array) {
 			$providerID = $results_array["providerID"];
-			$user_id     = $results_array["userID"];
+			$user_id    = $results_array["userID"];
 			$provider   = $user_service;
 			$name       = $user_name;
 
@@ -339,9 +337,5 @@ class UserController extends AbstractController
 			//	Generate an HTTP 404 response
 			throw $this->createNotFoundException("The user does not exist");
 		}
-
-		return $this->render('user.html.twig', [
-			'user_id' => $user_id,
-		]);
 	}
 }

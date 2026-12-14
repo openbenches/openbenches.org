@@ -23,7 +23,8 @@ class CommentsController extends AbstractController
 			]);
 		}
 
-		$commenticsDB="mysqli://" . CMTX_DB_USERNAME . ":" . CMTX_DB_PASSWORD . "@" . CMTX_DB_HOSTNAME . ":" . CMTX_DB_PORT . "/" . CMTX_DB_DATABASE . "?&charset=utf8mb4";
+		// @phpstan-ignore constant.notFound, constant.notFound, constant.notFound, constant.notFound, constant.notFound (In the separate commentics/config.php) 
+		$commenticsDB = "mysqli://" . CMTX_DB_USERNAME . ":" . CMTX_DB_PASSWORD . "@" . CMTX_DB_HOSTNAME . ":" . CMTX_DB_PORT . "/" . CMTX_DB_DATABASE . "?&charset=utf8mb4";
 
 		$dsnParser = new DsnParser();
 		$connectionParams = $dsnParser->parse( $commenticsDB );
@@ -43,8 +44,9 @@ class CommentsController extends AbstractController
 		$results = $stmt->executeQuery();
 		$results_array = $results->fetchAssociative();
 
+		$comments_array = array();
 		while ( ( $row = $results->fetchAssociative() ) !== false) {
-			$bench_id = end( explode( separator:"/", string:$row["page_id"]) );
+			$bench_id = array_last( explode( separator:"/", string:$row["page_id"]) );
 			//	Add the details to the array
 			$comments_array[$row["page_id"]] = array(
 				"page_id"     => $row["page_id"],

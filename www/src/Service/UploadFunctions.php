@@ -21,8 +21,8 @@ class UploadFunctions
 		$address = $locationFunctions->getAddress($latitude, $longitude);
 		$address = html_entity_decode($address, ENT_QUOTES , "UTF-8");
 		
-		//	Trim errant whitespace from the end before inserting
-		$inscription = rtrim($inscription);
+		//	Trim errant whitespace before inserting
+		$inscription = trim($inscription);
 
 		$sql = "INSERT INTO `benches`
 		       (`benchID`,`latitude`,`longitude`,`address`, `inscription`,`description`,`present`,`published`, `added`,  `userID`)
@@ -213,20 +213,21 @@ class UploadFunctions
 		$stmt->executeQuery();
 	}
 
-	public function emailAdmin( $benchID, $inscription, $provider, $name, $tags_array ) {
+	public function emailAdmin( $benchID, $inscription, $provider, $name, $tags_array, $text ) {
 		$benchFunctions = new BenchFunctions();
 		$duplicate_count = $benchFunctions->getDuplicateCount( $inscription );
 		$soundex         = $benchFunctions->getSoundex( $inscription );
 		$domain = $_ENV["DOMAIN"];
 
 		mail($_ENV["NOTIFICATION_EMAIL"],
-			"Bench {$benchID}",
+			"Bench {$benchID} {$provider} / {$name}",
 			"Possible duplicates {$duplicate_count}\n" .
 			"{$inscription}\n" .
 			"Tags: "  . implode(",", $tags_array) . "\n" .
 			"{$domain}bench/{$benchID}\n\n" .
 			"Duplicates: {$domain}soundex/?soundex={$soundex}\n" .
-			"From {$provider} / {$name}"
+			"From {$provider} / {$name}\n" .
+			"{$text}"
 		);
 	}
 }

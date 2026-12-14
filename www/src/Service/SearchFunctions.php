@@ -170,9 +170,9 @@ class SearchFunctions
 			$queryBuilder
 				->select("MAX(benches.benchID)", "benches.benchID", "benches.inscription", "benches.address", "benches.latitude", "benches.longitude", "benches.added", "benches.userID", "users.name", "MIN(media.sha1)")
 				->from("benches")
+				->where("benches.published = 1")
 				->innerJoin('benches', 'media', 'media', 'benches.benchID = media.benchID')
 				->innerJoin('benches', 'users', 'users', 'benches.userID  = users.userID')
-				->where("benches.published = 1")
 				->orderBy("benches.benchID", 'DESC')
 				->groupBy("benches.benchID")
 				->setMaxResults( 100 );
@@ -256,7 +256,13 @@ class SearchFunctions
 		$cache = new FilesystemAdapter($_ENV["CACHE"] . "cache_nearest");
 		$cacheName = "nearest_{$latitude}_{$longitude}_{$distance}_{$limit}_{$truncated}_{$media}";
 
-		$cachedResult = $cache->get($cacheName, function (ItemInterface $item) use( $latitude, $longitude, $distance, $limit, $truncated, $media ) {
+		$cachedResult = $cache->get(
+			$cacheName, 
+			function (ItemInterface $item) use( 
+				$latitude, 
+				$longitude, 
+				$distance, 
+				$limit ) {
 			$item->expiresAfter(300);
 			$dsnParser = new DsnParser();
 			$connectionParams = $dsnParser->parse( $_ENV['DATABASE_URL'] );

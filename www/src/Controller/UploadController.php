@@ -12,6 +12,7 @@ use App\Service\UserFunctions;
 use App\Service\UploadFunctions;
 use App\Service\BenchFunctions;
 
+use Auth0\SDK\Auth0;
 
 class UploadController extends AbstractController
 {
@@ -26,64 +27,110 @@ class UploadController extends AbstractController
 
 		$tags        = $request->request->get( "tags" );
 
+		$emailText   = "Via web";
+
 		if ( $tags != "" ) {
 			$tags_array = explode(",", $tags);
 		} else {
 			$tags_array = array();
 		}
 		
-		//	Get metadata about 1st image
-		if ( isset( $_FILES['userfile1']['tmp_name'] ) ) {
-			$mediaFunctions = new MediaFunctions();
-
-			$filename = $_FILES['userfile1']['tmp_name'];
-			$metadata = $mediaFunctions->getMediaMetadata( $filename );
-			$media_type1 = $request->request->get( "media_type1" );
-		} else {
+		//	If a file wasn't sent, return an error.
+		if ( !isset( $_FILES['userfile1']['tmp_name'] ) ) {
 			$response = new Response(
 				"No image found.<br><a href=\"/add\">Please reload this page and try a different photo</a>",
 				Response::HTTP_UNSUPPORTED_MEDIA_TYPE,
 				['content-type' => 'text/html']
 			);
 		}
-		
+		//	Get metadata about 1st image.
+		$mediaFunctions = new MediaFunctions();
+		$filename = $_FILES['userfile1']['tmp_name'];
+		$metadata = $mediaFunctions->getMediaMetadata( $filename );
+		$media_type1 = $request->request->get( "media_type1" );
+
 		//	If there is a GPS tag on the photo
 		if ( isset( $metadata["latitude"] ) )
 		{
 			$uploadFunctions = new UploadFunctions();
 			$userFunctions   = new UserFunctions();
 
+			$username   = null;
+			$identifier = "|";
+			$provider   = null;
+			$providerID = null;
+
 			//	Is the user authenticated?
-			$user = $this->getUser();
-			if( isset( $user ) ) {
-				//	Use Auth0 to get user data
+			$authHeader = $request->headers->get("Auth0-Authorization");
+			if ($authHeader) {
+				// API Token Path
+				try {
+					$token = $authHeader;
+					$auth0 = new Auth0([
+						"domain"       => $_ENV["AUTH0_DOMAIN"],
+						"clientId"     => $_ENV["AUTH0_ANDROID_CLIENT_ID"],
+						"clientSecret" => $_ENV["AUTH0_ANDROID_CLIENT_SECRET"],
+						"cookieSecret" => "_"	//	Dummy value.
+					]);
+
+					$decoded = $auth0->decode(
+						token: $token,
+						tokenType: \Auth0\SDK\Token::TYPE_ID_TOKEN,
+					);
+
+					$claims = $decoded->toArray();
+
+					$username   = $claims["nickname"];
+					$identifier = $claims["sub"];
+
+					$emailText   = "Via API";
+
+				} catch (\Exception $e) {
+					return new Response("Unauthorized", 401);
+				}
+			} elseif ($user = $this->getUser()) {
+				// Session User Path
+				/** @var \Auth0\Symfony\Models\User $user */
 				$username   = $user->getNickname();
-				$avatar     = $user->getPicture();
-				$identifier = str_replace( "oauth2|", "", $user->getUserIdentifier() ); //	For Discord
-				$provider   = explode( "|", $identifier )[0];
-				$providerID = explode( "|", $identifier )[1];	
+				$identifier = $user->getUserIdentifier();
 			} else if ( isset( $_SESSION["_sf2_attributes"]["auth0_session"]["user"] ) ) {
 				//	Hack to get Auth0 user data from the session
 				$user = $_SESSION["_sf2_attributes"]["auth0_session"]["user"];
 				$username   = $user["nickname"];
-				$identifier = str_replace( "oauth2|", "", $user["sub"] ); //	For Discord
-				$provider   = explode( "|", $identifier )[0];
-				$providerID = explode( "|", $identifier )[1];
-			} else {
-				$username   = null;
-				$provider   = null;
-				$providerID = null;
+				$identifier = $user["sub"]; //	For Discord
 			}
+
+			//	Some users have unusual User IDs from Auth0.
+			//	Discord: oauth2|discord|123456789
+			//	OSM:     oidc|openstreetmap-openid|12345
+			if ( str_starts_with( haystack:$identifier, needle:"oauth2|" ) ) {
+				$identifier = str_replace( 
+					search:"oauth2|", 
+					replace:"", 
+					subject:$identifier,
+				);
+			}
+			//	OSM Fix.
+			if ( str_starts_with( haystack:$identifier, needle:"oidc|" ) ) {
+				$identifier = str_replace( 
+					search:"oidc|", 
+					replace:"", 
+					subject:$identifier,
+				);
+			}
+			$provider   = explode( "|", $identifier )[0];
+			$providerID = explode( "|", $identifier )[1];
 
 			$userID = $userFunctions->addUser( $username, $provider, $providerID );
 			
-			$user     = $userFunctions->getUserDetails( $userID );
-			$provider = $user["provider"];
-			$name     = $user["name"];
+			$user       = $userFunctions->getUserDetails( $userID );
+			$provider   = $user["provider"];
+			$providerID = $user["providerID"];
+			$name       = $user["name"];
 
 			$benchID = $uploadFunctions->addBench( $inscription, $latitude, $longitude, $userID );
 	
-			if ( isset( $tags_array ) ){
+			if ( !empty( $tags_array ) ){
 				$uploadFunctions->saveTags( $benchID, $tags_array );
 			}
 
@@ -103,7 +150,7 @@ class UploadController extends AbstractController
 
 			//	Send admin email
 			if ( !empty($_ENV["NOTIFICATION_EMAIL"]) ){
-				$uploadFunctions->emailAdmin( $benchID, $inscription, $provider, $name, $tags_array );
+				$uploadFunctions->emailAdmin( $benchID, $inscription, $provider, $name, $tags_array, $emailText );
 			}
 			
 			$response = new Response(
@@ -124,6 +171,26 @@ class UploadController extends AbstractController
 
 	#[Route("/merge", name: "merge")]
 	public function merge(Request $request) {
+
+		//	Only available to Admin users
+		//	Get user from Auth0
+		$user = $this->getUser();
+		if( isset( $user ) ) {
+			/** @var \Auth0\Symfony\Models\User $user */
+			$username   = $user->getNickname();
+			$provider   = explode("|", $user->getUserIdentifier())[0];
+			$providerID = explode("|", $user->getUserIdentifier())[1];	
+		} else {
+			die();
+		}
+
+		$userFunctions = new UserFunctions();
+		$userID = $userFunctions->addUser( $username, $provider, $providerID );
+
+		$admin = ( array_search( $userID, explode(",", $_ENV["ADMIN_USERIDS"])) !== false );
+
+		if ( false == $admin) { die(); }
+
 		//	POST'd data
 		$originalID  = $request->request->get("originalID");
 		$duplicateID = $request->request->get("duplicateID");
@@ -132,6 +199,13 @@ class UploadController extends AbstractController
 
 			$uploadFunctions->mergeBenches($originalID, $duplicateID);
 			return $this->redirect("/bench/{$duplicateID}");
+		} else {
+			//	Show blank merge form
+			return $this->render( "soundex.html.twig", [
+				"benches"       => array( "", "" ),
+				"soundex"       => "Merge",
+				"benches_count" => 2,
+			]);
 		}
 	}
 
@@ -142,6 +216,7 @@ class UploadController extends AbstractController
 		//	Get user from Auth0
 		$user = $this->getUser();
 		if( isset( $user ) ) {
+			/** @var \Auth0\Symfony\Models\User $user */
 			$username   = $user->getNickname();
 			$avatar     = $user->getPicture();
 			$provider   = explode("|", $user->getUserIdentifier())[0];

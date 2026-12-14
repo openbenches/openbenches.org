@@ -10,40 +10,80 @@ use Symfony\Component\HttpFoundation\Request;
 use App\Service\TagsFunctions;
 use App\Service\UserFunctions;
 
-use Doctrine\DBAL\DriverManager;
-use Doctrine\DBAL\Tools\DsnParser;
-
 class AddController extends AbstractController
 {
 	#[Route(["/add", "/add/logged_in"], name: 'add')]
-	public function add(): Response {
+	public function add(Request $request): Response {
 
 		$user = $this->getUser();
 
-		if( isset( $user ) ) {
-			//	Use Auth0 to get user data
+		$username   = null;
+		$avatar     = null;
+		$provider   = null;
+		$providerID = null;
+		$identifier = "|";
+
+		if ($user = $this->getUser()) {
+			// Session User Path
+			/** @var \Auth0\Symfony\Models\User $user */
 			$username   = $user->getNickname();
 			$avatar     = $user->getPicture();
-			$identifier = str_replace( "oauth2|", "", $user->getUserIdentifier() ); //	For Discord
-			$provider   = explode( "|", $identifier )[0];
-			$providerID = explode( "|", $identifier )[1];	
+			$identifier = $user->getUserIdentifier();
 		} else if ( isset( $_SESSION["_sf2_attributes"]["auth0_session"]["user"] ) ) {
 			//	Hack to get Auth0 user data from the session
 			$user = $_SESSION["_sf2_attributes"]["auth0_session"]["user"];
 			$username   = $user["nickname"];
 			$avatar     = $user["picture"];
-			$identifier = str_replace( "oauth2|", "", $user["sub"] ); //	For Discord
-			$provider   = explode( "|", $identifier )[0];
-			$providerID = explode( "|", $identifier )[1];
-		} else {
-			$username   = null;
-			$avatar     = null;
-			$provider   = null;
-			$providerID = null;
+			$identifier = $user["sub"]; //	For Discord
+		}
+
+		//	Some users have unusual User IDs from Auth0.
+		//	Discord: oauth2|discord|123456789
+		//	OSM:     oidc|openstreetmap-openid|12345
+		if ( str_starts_with( haystack:$identifier, needle:"oauth2|" ) ) {
+			$identifier = str_replace( 
+				search:"oauth2|", 
+				replace:"", 
+				subject:$identifier
+			);
+		}
+		//	OSM Fix.
+		if ( str_starts_with( haystack:$identifier, needle:"oidc|" ) ) {
+			$identifier = str_replace( 
+				search:"oidc|", 
+				replace:"", 
+				subject:$identifier,
+			);
+		}
+		$provider   = explode( "|", $identifier )[0];
+		$providerID = explode( "|", $identifier )[1];
+
+		//	Check if user is banned.
+		$userFunctions = new UserFunctions();
+		$banned = $userFunctions->isUserBanned( $provider, $providerID );
+		if ( $banned ) {
+			$response = new Response(
+				"You are unable to contribute to OpenBenches.<br>Reason: {$banned}",
+				Response::HTTP_FORBIDDEN,
+				["content-type" => "text/html"]
+			);
+			return $response;
 		}
 
 		$tagsFunctions = new TagsFunctions();
 		$tags_array = $tagsFunctions->getTagsNames();
+
+		//	Auth0 doesn't return some avatars.
+		if ( "openstreetmap-openid" == $provider ) {
+			$avatar = $userFunctions->getUserAvatar( $provider, $providerID, $username );
+		}
+
+		//	Auth0 hardcodes names of providers.
+		if ( "openstreetmap-openid" == $provider ) {
+			$provider = "OpenStreetMap";
+		} else {
+			$provider = ucfirst( $provider );
+		}
 
 		return $this->render('add.html.twig', [
 			"username"   => $username,
@@ -70,6 +110,7 @@ class AddController extends AbstractController
 		//	Get user from Auth0
 		$user = $this->getUser();
 		if( isset( $user ) ) {
+			/** @var \Auth0\Symfony\Models\User $user */
 			$username   = $user->getNickname();
 			$avatar     = $user->getPicture();
 			$provider   = explode("|", $user->getUserIdentifier())[0];
@@ -126,6 +167,7 @@ class AddController extends AbstractController
 			$large = $size->{"source"};
 			$b64 = base64_encode( file_get_contents( $large ) );
 
+			//	https://www.flickr.com/services/api/flickr.photos.licenses.getInfo.html
 			switch ($license) {
 				case 0:
 					$license = "All Rights Reserved";
@@ -154,19 +196,43 @@ class AddController extends AbstractController
 				case 8:
 					$license = "USG";
 					break;
+				case 9:
+					$license = "Public Domain Dedication (CC0)";
+					break;
+				case 10:
+					$license = "Public Domain Mark";
+					break;
+				case 11:
+					$license = "CC BY 4.0";
+					break;
+				case 12:
+					$license = "CC BY-SA 4.0";
+					break;
+				case 13:
+					$license = "CC BY-ND 4.0";
+					break;
+				case 14:
+					$license = "CC BY-NC 4.0";
+					break;
+				case 15:
+					$license = "CC BY-NC-SA 4.0";
+					break;
+				case 16:
+					$license = "CC BY-NC-ND 4.0";
+					break;
 			}
 
 			//	Render the page
 			return $this->render('flickr.html.twig', [
-				"flickrID"       => $flickrID,
-				"licence" => $license,
-				"b64" => $b64,
-				"lat" => $lat,
-				"long"=>  $long,
+				   "flickrID" => $flickrID,
+				    "licence" => $license,
+				        "b64" => $b64,
+				        "lat" => $lat,
+				       "long" =>  $long,
 				"inscription" => $inscription,
-				"original" => $original,
-				"large" => $large,
-				"import" => $import
+				   "original" => $original,
+				      "large" => $large,
+				     "import" => $import
 			]);
 		}
 		//	Render the default page
