@@ -208,6 +208,23 @@ class AppExtension extends AbstractExtension
 		showUserHeading: true
 	}));
 
+	//	Aysynchronous function to get the inscription for the popup.
+	async function getPopupInscription( benchID ) {
+		const url = "/api/bench/" + benchID + "?truncated=true";
+		try {
+			const response = await fetch(url);
+			if (!response.ok) {
+				console.error(response.status);
+			}
+
+			const result = await response.json();
+			return result["features"][0]["properties"]["popupContent"];
+
+		} catch (error) {
+			console.error(error.message);
+		}
+	}
+
 	//	Asynchronous function to add custom layers and sources
 	async function addCustomLayersAndSources() {
 		//	Which API is being called?
@@ -324,11 +341,10 @@ class AppExtension extends AbstractExtension
 			if ( zoom >= 17 ) {
 				//	Generate a pop-up with all the benches' information & links
 				var html = "<h3>Multiple Benches</h3><hr>";
-				leaves.forEach(function(leaf) {
-					html +=	leaf.properties.popupContent;
+				for (const leaf of leaves) {
+					html +=	await getPopupInscription(leaf.id);
 					html +=	"<br><a class='button' href='https://openbenches.org/bench/" +	leaf.id	+ "'>View Bench (" + leaf.id + ")</a><hr>";
-				});
-
+				}
 				new maplibregl.Popup({closeButton: false})
 					.setLngLat( features[0].geometry.coordinates.slice() )
 					.setHTML( html )
@@ -340,11 +356,12 @@ class AppExtension extends AbstractExtension
 		// the unclustered-point layer, open a popup at
 		// the location of the feature, with
 		// description HTML from its properties.
-		map.on('click', 'unclustered-point', (e) => {
+		map.on('click', 'unclustered-point', async (e) => {
 			const coordinates = e.features[0].geometry.coordinates.slice();
 		
-			inscription = e.features[0].properties.popupContent;
+			//inscription = e.features[0].properties.popupContent;
 			id = e.features[0].id;
+			let inscription = await getPopupInscription(id);
 			link = "openbenches.org/bench/" + id;
 
 			// Ensure that if the map is zoomed out such that

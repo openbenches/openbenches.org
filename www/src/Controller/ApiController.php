@@ -235,23 +235,26 @@ class ApiController extends AbstractController
 			$cache_name .= "nocreated";
 		}
 
-		$value = $cache->get( $cache_name, function (ItemInterface $item) use ($cache_name) {
+		if ( $request->query->get( "cluster" ) == "true" ) {
+			$get_cluster = true;
+			$get_created = false;
+			$get_media = false;
+			$cache_name .= "cluster";
+		} else {
+			$get_cluster = false;
+			$cache_name .= "uncluster";
+		}
+
+		$value = $cache->get( $cache_name, function (ItemInterface $item) use (
+			$cache_name,
+			$get_cluster,
+			$get_media,
+			$get_truncated,
+		) {
 			//	Cache length in seconds
 			$item->expiresAfter(600); //	10 minutes
 
 			$request = Request::createFromGlobals();
-			if ( $request->query->get("truncated") == "false") {
-				$get_truncated = false;
-			} else {
-				$get_truncated = true;
-			}
-			
-			if ( $request->query->get("media") == "true" ) {
-				$get_media = true;
-			} else {
-				$get_media = false;
-			}
-
 			if ( (int)$request->query->get( "latest" ) > 0 ) {
 				$orderBy = "DESC";
 				$limit   = (int)$request->query->get( "latest" );
@@ -377,6 +380,11 @@ class ApiController extends AbstractController
 						//	Add all the media details to the response
 						$feature["properties"]["media"] = array();
 						array_push( $feature["properties"]["media"], $media_data );
+					}
+
+					//	Cluster Maps don't have properties.
+					if ( $get_cluster ) {
+						unset( $feature["properties"] );
 					}
 
 					// Add feature to collection array
