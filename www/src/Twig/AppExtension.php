@@ -225,6 +225,60 @@ class AppExtension extends AbstractExtension
 		}
 	}
 
+	// When a click event occurs on a feature in
+	// the unclustered-point layer, open a popup at
+	// the location of the feature, with
+	// description HTML from its properties.
+	map.on('click', 'unclustered-point', async (e) => {
+		const coordinates = e.features[0].geometry.coordinates.slice();
+
+		//inscription = e.features[0].properties.popupContent;
+		id = e.features[0].id;
+		let inscription = await getPopupInscription(id);
+		link = "openbenches.org/bench/" + id;
+
+		// Ensure that if the map is zoomed out such that
+		// multiple copies of the feature are visible, the
+		// popup appears over the copy being pointed to.
+		while (Math.abs(e.lngLat.lng - coordinates[0]) > 180) {
+			coordinates[0] += e.lngLat.lng > coordinates[0] ? 360 : -360;
+		}
+
+		new maplibregl.Popup({closeButton: false})
+			.setLngLat(coordinates)
+			.setHTML( inscription + '<br><a class="button" href="https://' + link + '">View Bench (' + id + ')</a>')
+			.addTo(map);
+	});
+
+	//	Inspect a cluster on click
+	map.on('click', 'clusters', async (e) => {
+		const features = map.queryRenderedFeatures(e.point, {
+			layers: ['clusters']
+		});
+		const clusterId = features[0].properties.cluster_id;
+		const zoom = await map.getSource('benches').getClusterExpansionZoom(clusterId);
+		//	Items in the cluster
+		const leaves = await map.getSource('benches').getClusterLeaves(clusterId, 10, 0);
+		map.easeTo({
+			center: features[0].geometry.coordinates,
+			zoom
+		});
+
+		//	If at a high zoom the cluster hasn't split, the benches may have the exact same co-ordinates.
+		if ( zoom >= 17 ) {
+			//	Generate a pop-up with all the benches' information & links
+			var html = "<h3>Multiple Benches</h3><hr>";
+			for (const leaf of leaves) {
+				html +=	await getPopupInscription(leaf.id);
+				html +=	"<br><a class='button' href='https://openbenches.org/bench/" +	leaf.id	+ "'>View Bench (" + leaf.id + ")</a><hr>";
+			}
+			new maplibregl.Popup({closeButton: false})
+				.setLngLat( features[0].geometry.coordinates.slice() )
+				.setHTML( html )
+				.addTo(map);
+		}
+	});
+
 	//	Asynchronous function to add custom layers and sources
 	async function addCustomLayersAndSources() {
 		//	Which API is being called?
@@ -322,60 +376,6 @@ class AppExtension extends AbstractExtension
 				}
 			});
 		}
-
-		//	Inspect a cluster on click
-		map.on('click', 'clusters', async (e) => {
-			const features = map.queryRenderedFeatures(e.point, {
-				layers: ['clusters']
-			});
-			const clusterId = features[0].properties.cluster_id;
-			const zoom = await map.getSource('benches').getClusterExpansionZoom(clusterId);
-			//	Items in the cluster
-			const leaves = await map.getSource('benches').getClusterLeaves(clusterId, 10, 0);
-			map.easeTo({
-				center: features[0].geometry.coordinates,
-				zoom
-			});
-
-			//	If at a high zoom the cluster hasn't split, the benches may have the exact same co-ordinates.
-			if ( zoom >= 17 ) {
-				//	Generate a pop-up with all the benches' information & links
-				var html = "<h3>Multiple Benches</h3><hr>";
-				for (const leaf of leaves) {
-					html +=	await getPopupInscription(leaf.id);
-					html +=	"<br><a class='button' href='https://openbenches.org/bench/" +	leaf.id	+ "'>View Bench (" + leaf.id + ")</a><hr>";
-				}
-				new maplibregl.Popup({closeButton: false})
-					.setLngLat( features[0].geometry.coordinates.slice() )
-					.setHTML( html )
-					.addTo(map);
-			}
-		});
-
-		// When a click event occurs on a feature in
-		// the unclustered-point layer, open a popup at
-		// the location of the feature, with
-		// description HTML from its properties.
-		map.on('click', 'unclustered-point', async (e) => {
-			const coordinates = e.features[0].geometry.coordinates.slice();
-		
-			//inscription = e.features[0].properties.popupContent;
-			id = e.features[0].id;
-			let inscription = await getPopupInscription(id);
-			link = "openbenches.org/bench/" + id;
-
-			// Ensure that if the map is zoomed out such that
-			// multiple copies of the feature are visible, the
-			// popup appears over the copy being pointed to.
-			while (Math.abs(e.lngLat.lng - coordinates[0]) > 180) {
-				coordinates[0] += e.lngLat.lng > coordinates[0] ? 360 : -360;
-			}
-
-			new maplibregl.Popup({closeButton: false})
-				.setLngLat(coordinates)
-				.setHTML( inscription + '<br><a class="button" href="https://' + link + '">View Bench (' + id + ')</a>')
-				.addTo(map);
-		});
 
 		//	Pointer on clusters
 		map.on('mouseenter', 'clusters', () => {
