@@ -1,5 +1,17 @@
-# Credentials
+# 	Credentials
 config.php
 key.js
 .env.local
+.env.local.php
+.env.*.local
+config/secrets/prod/prod.decrypt.private.php
+#	Don't back up Mastodon credentials DB
 database/openbenc_benches_table_mastodon_apps.sql
+#	General Workspace
+.vscode
+phpstan.neon
+#	Composer Stuff
+vendor/
+www/bin/
+public/bundles/
+var/
