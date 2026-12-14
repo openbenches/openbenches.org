@@ -13,7 +13,7 @@ use Doctrine\DBAL\Tools\DsnParser;
 
 class AppExtension extends AbstractExtension
 {	
-	public function getFunctions()
+	public function getFunctions():array
 	{
 		return [
 			new TwigFunction('number_of_benches', [$this, 'get_number_of_benches']),
@@ -24,7 +24,7 @@ class AppExtension extends AbstractExtension
 		];
 	}
 
-	public function get_number_of_benches() {
+	public function get_number_of_benches():string {
 
 		$cache = new FilesystemAdapter($_ENV["CACHE"] . "count_cache");
 
@@ -40,10 +40,10 @@ class AppExtension extends AbstractExtension
 			return $count;
 		});
 
-		return number_format($value);
+		return number_format( $value );
 	}
 
-	public function get_number_of_benches_raw() {
+	public function get_number_of_benches_raw():int {
 
 		$cache = new FilesystemAdapter($_ENV["CACHE"] . "count_raw_cache");
 
@@ -96,7 +96,7 @@ class AppExtension extends AbstractExtension
 		return $cachedResult;
 	}
 
-	public function get_date() {
+	public function get_date():string {
 		$cache = new FilesystemAdapter("date_cache");
 		$value = $cache->get('cached_date', function (ItemInterface $item) {
 			$item->expiresAfter(5);
@@ -118,7 +118,7 @@ class AppExtension extends AbstractExtension
 			$bb_n = "_", 
 			$bb_e = null, 
 			$bb_s = null, 
-			$bb_w = null,  ) {
+			$bb_w = null,  ):void {
 		//	Get the layer key
 		$arcgis_key = $_ENV['ARCGIS_KEY'];
 		//	What data is being requested?
