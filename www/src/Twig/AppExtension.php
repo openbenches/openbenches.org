@@ -210,7 +210,7 @@ class AppExtension extends AbstractExtension
 
 	//	Aysynchronous function to get the inscription for the popup.
 	async function getPopupInscription( benchID ) {
-		const url = "/api/bench/" + benchID + "?truncated=true";
+		const url = "/api/bench/" + benchID + "?truncated=true&created=false";
 		try {
 			const response = await fetch(url);
 			if (!response.ok) {
