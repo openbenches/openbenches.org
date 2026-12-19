@@ -5,7 +5,7 @@
     RewriteCond %{HTTP_USER_AGENT}  (Baidu|Semrush|ElevenlabsCrawler|DotBot) [NC]
 
     #   Mustn't try to access these paths
-    RewriteCond %{REQUEST_URI} ^/(api|edit|location|oembed) [NC]
+    RewriteCond %{REQUEST_URI} ^/(api|edit|location|oembed|avif) [NC]
 
     #   Slap them with a payment request.
     RewriteRule ^ - [R=402,L]
