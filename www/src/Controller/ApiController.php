@@ -103,7 +103,7 @@ class ApiController extends AbstractController
 				while ( ( $row = $results->fetchAssociative() ) !== false) {
 					$media_data = array();
 
-					$media_data["URL"] = "/image/{$row["sha1"]}";
+					$media_data["URL"] = "/avif/{$row["sha1"]}";
 
 					if(null != $row["importURL"]) {
 						$media_data["importURL"] = $row["importURL"];
@@ -295,7 +295,7 @@ class ApiController extends AbstractController
 				if( isset( $benches_array[$row["benchID"]] ) && $get_media != false ) {
 					$media_data = array();
 
-					$media_data["URL"] = "/image/{$row["sha1"]}";
+					$media_data["URL"] = "/avif/{$row["sha1"]}";
 
 					if( null != $row["importURL"] ) {
 						$media_data["importURL"] = $row["importURL"];
@@ -333,7 +333,7 @@ class ApiController extends AbstractController
 					$media_data = array();
 					if( $get_media != false ) {
 
-						$media_data["URL"] = "/image/{$row["sha1"]}";
+						$media_data["URL"] = "/avif/{$row["sha1"]}";
 		
 						if( null != $row["importURL"] ) {
 							$media_data["importURL"] = $row["importURL"];
@@ -758,7 +758,7 @@ class ApiController extends AbstractController
 				if( isset( $benches_array[$row["benchID"]] ) && $get_media != false ) {
 					$media_data = array();
 
-					$media_data["URL"] = "/image/{$row["sha1"]}";
+					$media_data["URL"] = "/avif/{$row["sha1"]}";
 
 					if( null != $row["importURL"] ) {
 						$media_data["importURL"] = $row["importURL"];
@@ -795,7 +795,7 @@ class ApiController extends AbstractController
 					$media_data = array();
 					if( $get_media != false ) {
 
-						$media_data["URL"] = "/image/{$row["sha1"]}";
+						$media_data["URL"] = "/avif/{$row["sha1"]}";
 		
 						if( null != $row["importURL"] ) {
 							$media_data["importURL"] = $row["importURL"];
