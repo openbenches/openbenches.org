@@ -32,7 +32,7 @@ class MediaFunctions
 
 	public function getProxyImageURL( $sha1, $size = 800 ): string {
 		if ( $_ENV["IMAGE_CACHE_PREFIX"] == "" ) {
-			return "//" . $_SERVER['SERVER_NAME'] . "/avif/{$sha1}/{$size}";
+			return "https://" . $_SERVER['SERVER_NAME'] . "/avif/{$sha1}/{$size}";
 		}
 
 		if ( $size == null ) {
