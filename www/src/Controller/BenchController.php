@@ -69,11 +69,29 @@ class BenchController extends AbstractController
 		}
 
 		//	Get the comments.
-		$comments = $benchFunctions->getCommentsHTML( $bench_id );	
-		
+		$comments = $benchFunctions->getCommentsHTML( $bench_id );
+
 		//	Pass everything to Twig.
 		if ( isset($bench["bench_id"]) ) {
-			return $this->render("bench.html.twig", [
+
+			//	Set up a response.
+			$response = new Response();
+
+			//	Set the eTag based on the contents of the bench array.
+			//	https://stackoverflow.com/questions/2254220/php-best-way-to-md5-multi-dimensional-array
+			$response->setETag( md5( json_encode( $bench ) ) );
+
+			//	Incoming request.
+			$request = Request::createFromGlobals();
+
+			//	If this is a request for content which hasn't changed (based on eTag).
+			if ( $response->isNotModified( $request ) ) {
+				//	Return a 304 Response.
+				return $response;
+			}
+
+			//	Render the page.
+			$response = $this->render("bench.html.twig", [
 				"bench_id"    => $bench["bench_id"],
 				"inscription" => $bench["inscription"],
 				"longitude"   => $bench["longitude"],
@@ -84,6 +102,18 @@ class BenchController extends AbstractController
 				"osmID"       => $bench["osmID"],
 				"comments"    => $comments,
 			]);
+
+			//	Set up cache.
+			//	https://symfony2-document.readthedocs.io/en/latest/book/http_cache.html#more-response-methods
+			$response->setCache([
+				"etag"     => md5( json_encode( $bench ) ),
+				//	30 days.
+				"max_age"  => 30*24*60*60,
+				"s_maxage" => 30*24*60*60,
+				"public"   => true,
+			]);
+
+			return $response;
 		}
 
 		//	Has it been merged?

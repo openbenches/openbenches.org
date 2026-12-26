@@ -113,19 +113,45 @@ class ImageController extends AbstractController
 			//	Generate the JPG with default quality.
 			ob_start();
 			imagejpeg( $image, null, -1 );
-			$avifBinary = ob_get_clean();
+			$jpegBinary = ob_get_clean();
 		
 			//	Clean up.
-			imagedestroy( $image   );
+			imagedestroy( $image );
 			
 			//	Return the image.
-			return $avifBinary;
+			return $jpegBinary;
 		});
 		
+		//	Set up a response.
+		$response = new Response();
+		
+		//	Set the eTag based on the hash of this image.
+		//	https://stackoverflow.com/questions/2254220/php-best-way-to-md5-multi-dimensional-array
+		$response->setETag( md5( $jpegBinary ) );
+
+		//	Incoming request.
+		$request = Request::createFromGlobals();
+
+		//	If this is a request for content which hasn't changed (based on eTag).
+		if ( $response->isNotModified( $request ) ) {
+			//	Return a 304 Response.
+			return $response;
+		}
+		
 		//	Send to browser with correct MIME.
-		return new Response( $jpegBinary, 200, [
+		$response = new Response( $jpegBinary, 200, [
 			"Content-Type" => "image/jpeg",
 		]);
+
+		//	https://symfony2-document.readthedocs.io/en/latest/book/http_cache.html#more-response-methods
+		$response->setCache([
+			"etag"     => md5( $jpegBinary ),
+			//	30 days.
+			"max_age"  => 30*24*60*60,
+			"s_maxage" => 30*24*60*60,
+			"public"   => true,
+		]);
+		return $response;
 	}
 
 	//	Returns a thumbnail for a specific bench.
@@ -219,10 +245,36 @@ class ImageController extends AbstractController
 			//	Return the image.
 			return $avifBinary;
 		});
-		
+
+		//	Set up a response.
+		$response = new Response();
+
+		//	Set the eTag based on the hash of this image.
+		//	https://stackoverflow.com/questions/2254220/php-best-way-to-md5-multi-dimensional-array
+		$response->setETag( md5( $avifBinary ) );
+
+		//	Incoming request.
+		$request = Request::createFromGlobals();
+
+		//	If this is a request for content which hasn't changed (based on eTag).
+		if ( $response->isNotModified( $request ) ) {
+			//	Return a 304 Response.
+			return $response;
+		}
+
 		//	Send to browser with correct MIME.
-		return new Response( $avifBinary, 200, [
+		$response = new Response( $avifBinary, 200, [
 			"Content-Type" => "image/avif",
 		]);
+
+		//	https://symfony2-document.readthedocs.io/en/latest/book/http_cache.html#more-response-methods
+		$response->setCache([
+			"etag"     => md5( $avifBinary ),
+			//	30 days.
+			"max_age"  => 30*24*60*60,
+			"s_maxage" => 30*24*60*60,
+			"public"   => true,
+		]);
+		return $response;
 	}
 }
