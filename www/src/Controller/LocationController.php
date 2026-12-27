@@ -76,8 +76,21 @@ class LocationController extends AbstractController
 			$next_url = null;
 		}
 
-		//	Render the page
-		return $this->render('location.html.twig', [
+		//	Set up a response.
+		$response = new Response();
+
+		//	Set the eTag based on the contents of the bench array.
+		//	https://stackoverflow.com/questions/2254220/php-best-way-to-md5-multi-dimensional-array
+		$response->setETag( md5( json_encode( $benches ) ) );
+
+		//	If this is a request for content which hasn't changed (based on eTag).
+		if ( $response->isNotModified( $request ) ) {
+			//	Return a 304 Response.
+			return $response;
+		}
+
+		//	Render the page.
+		$response = $this->render('location.html.twig', [
 			"title"        => $address_string,
 			"count"        => $benches_count,
 			"benches"      => $benches,
@@ -88,5 +101,17 @@ class LocationController extends AbstractController
 			"next_url"     => $next_url,
 			"previous_url" => $previous_url,
 		]);
+
+		//	Set up cache.
+		//	https://symfony2-document.readthedocs.io/en/latest/book/http_cache.html#more-response-methods
+		$response->setCache([
+			"etag"     => md5( json_encode( $benches ) ),
+			//	30 days.
+			"max_age"  => 30*24*60*60,
+			"s_maxage" => 30*24*60*60,
+			"public"   => true,
+		]);
+
+		return $response;
 	}
 }
