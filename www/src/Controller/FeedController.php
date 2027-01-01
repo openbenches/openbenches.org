@@ -61,6 +61,14 @@ class FeedController extends AbstractController
 		$response->setContent( $contents );
 		$response->headers->set( "Content-Type", "application/atom+xml" );
 
+		$response->setCache([
+			"etag"     => md5( $contents ),
+			//	1 day.
+			"max_age"  => 24*60*60,
+			"s_maxage" => 24*60*60,
+			"public"   => true,
+		]);
+
 		return $response;
 	}
 }
